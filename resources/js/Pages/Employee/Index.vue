@@ -4,14 +4,21 @@ import { Head, router, Form, usePage, useForm } from "@inertiajs/vue3";
 import { ref, createVNode, reactive } from "vue";
 import FormCompany from "./Partials/Form.vue";
 import { Modal } from "ant-design-vue";
-import { ExclamationCircleOutlined } from "@ant-design/icons-vue";
+import { ExclamationCircleOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import dayjs from "dayjs";
 
 defineProps({
   employees: {
     type: Object,
   },
   companies: Array,
+  filters: {
+    type: Object,
+    default: () => ({}),
+  },
 });
+
+const props = usePage().props;
 
 const formEdit = useForm({
   first_name: "",
@@ -27,26 +34,102 @@ const isCompanyDetailOpen = ref(false);
 
 const selectedCompany = reactive({})
 
+const dateRange = ref(
+  props.filters.start_date && props.filters.end_date
+    ? [
+        dayjs(props.filters.start_date),
+        dayjs(props.filters.end_date),
+      ]
+    : null
+);
+
+const filters = reactive({
+  first_name: props.filters.first_name || "",
+  last_name: props.filters.last_name || "",
+  email: props.filters.email || "",
+  company: props.filters.company || "",
+});
+
+const filterDateRange = () => {
+    if (!dateRange.value || dateRange.value.length !== 2) return;
+
+    const [start, end] = dateRange.value;
+
+    router.get(
+        route("employee.index"),
+        {
+            ...filters,
+            start_date: start.format("YYYY-MM-DD"),
+            end_date: end.format("YYYY-MM-DD"),
+        },
+        { preserveState: true, replace: true }
+    );
+}
+
+const resetDateRange = () => {
+    dateRange.value = null;
+
+    router.get(
+        route("employee.index"),
+        {
+            ...filters,
+        },
+        { preserveState: true, replace: true }
+    );
+}
+
 const columns = [
   {
     title: "First Name",
     dataIndex: "first_name",
     key: "first_name",
+    customFilterDropdown: true,
+    onFilterDropdownOpenChange: visible => {
+      if (visible) {
+        setTimeout(() => {
+          firstNameInput.value.focus();
+        }, 100);
+      }
+    },
   },
   {
     title: "Last Name",
     dataIndex: "last_name",
     key: "last_name",
+    customFilterDropdown: true,
+    onFilterDropdownOpenChange: visible => {
+      if (visible) {
+        setTimeout(() => {
+          lastNameInput.value.focus();
+        }, 100);
+      }
+    },
   },
   {
     title: "Company",
-    dataIndex: "company.name",
+    dataIndex: "company",
     key: "company",
+    customFilterDropdown: true,
+    onFilterDropdownOpenChange: visible => {
+      if (visible) {
+        setTimeout(() => {
+          companyInput.value.focus();
+        }, 100);
+      }
+    },
   },
   {
     title: "Email",
     dataIndex: "email",
     key: "email",
+    customFilterDropdown: true,
+    onFilterDropdownOpenChange: visible => {
+      if (visible) {
+        setTimeout(() => {
+          emailInput.value.focus();
+        }, 100);
+      }
+    },
   },
   {
     title: "Phone",
@@ -96,6 +179,38 @@ const showCompanyDetail = (company) => {
     isCompanyDetailOpen.value = true;
     Object.assign(selectedCompany, company);
 }
+
+const handleSearch = (selectedKeys, confirm, dataIndex) => {
+  confirm();
+
+  filters[dataIndex] = selectedKeys[0] || "";
+
+  router.get(
+    route("employee.index"),
+    {
+      ...filters,
+      start_date: dateRange.value?.[0]?.format("YYYY-MM-DD"),
+      end_date: dateRange.value?.[1]?.format("YYYY-MM-DD"),
+    },
+    { preserveState: true, replace: true }
+  );
+};
+
+const handleReset = (clearFilters, dataIndex) => {
+  clearFilters({ confirm: true });
+
+  filters[dataIndex] = "";
+
+  router.get(
+    route("employee.index"),
+    {
+      ...filters,
+      start_date: dateRange.value?.[0]?.format("YYYY-MM-DD"),
+      end_date: dateRange.value?.[1]?.format("YYYY-MM-DD"),
+    },
+    { preserveState: true, replace: true }
+  );
+};
 </script>
 
 <template>
@@ -145,6 +260,13 @@ const showCompanyDetail = (company) => {
     <div class="py-12">
       <div class="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
         <div class="bg-white p-4 shadow sm:rounded-lg sm:p-8">
+          <div class="flex gap-3 w-full">
+            <a-space direction="vertical" :size="12" class="mb-3">
+              <a-range-picker v-model:value="dateRange" />
+            </a-space>
+            <a-button type="primary" @click="filterDateRange">Filter</a-button>
+            <a-button @click="resetDateRange">Reset Date</a-button>
+          </div>
           <a-alert
             message="Success"
             :description="$page.props.flash?.success"
@@ -166,6 +288,32 @@ const showCompanyDetail = (company) => {
               onChange: (page) => goToPage(page),
             }"
           >
+            <template #customFilterDropdown="{ setSelectedKeys, selectedKeys, confirm, clearFilters, column }">
+                <div style="padding: 8px">
+                    <a-input
+                      ref="searchInput"
+                      :placeholder="`Search ${column.dataIndex}`"
+                      :value="selectedKeys[0]"
+                      style="width: 188px; margin-bottom: 8px; display: block"
+                      @change="e => setSelectedKeys(e.target.value ? [e.target.value] : [])"
+                      @pressEnter="handleSearch(selectedKeys, confirm, column.dataIndex)"
+                    />
+                    <a-button
+                    type="primary"
+                    size="small"
+                    style="width: 90px; margin-right: 8px"
+                    @click="handleSearch(selectedKeys, confirm, column.dataIndex)"
+                    >
+                      Search
+                    </a-button>
+                    <a-button size="small" style="width: 90px" @click="handleReset(clearFilters, column.dataIndex)">
+                      Reset
+                    </a-button>
+                </div>
+            </template>
+            <template #customFilterIcon="{ filtered }">
+              <search-outlined :style="{ color: filtered ? '#108ee9' : undefined }" />
+            </template>
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'company'">
                 <a-button @click="() => showCompanyDetail(record.company)">
