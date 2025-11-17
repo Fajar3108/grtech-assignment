@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\DailyQuoteController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\AdminMiddleware;
@@ -33,6 +34,8 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('company', CompanyController::class)->except('show', 'edit');
         Route::resource('employee', EmployeeController::class)->except('show', 'edit');
     });
+
+    Route::get('daily-qutes', [DailyQuoteController::class, 'index'])->name('daily-quotes.index');
 });
 
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';

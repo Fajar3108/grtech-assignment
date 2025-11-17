@@ -50,6 +50,12 @@ const showingNavigationDropdown = ref(false);
                 >
                   Employee
                 </NavLink>
+                <NavLink
+                  :href="route('daily-quotes.index')"
+                  :active="route().current('daily-quotes.index')"
+                >
+                  Daily Quotes
+                </NavLink>
               </div>
             </div>
 
